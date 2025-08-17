@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "es2022",
     "module": "commonjs",
-    "rootDir": "./",
+    "rootDir": "./src/",
     "outDir": "./dist",
     "strict": true,
     "esModuleInterop": true,
@@ -11,7 +11,7 @@
     "moduleResolution": "node"
   },
   "include": [
-    "mcp_lsp_obsidian.ts"
+    "src/"
   ],
   "exclude": [
     "node_modules"
