@@ -1,16 +1,16 @@
 {
   "name": "obsidian_mcp",
   "version": "1.0.0",
-  "description": "",
+  "description": "MCP-LSP-Obsidian Integration System",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "build": "tsc",
-    "start": "node dist/mcp_lsp_obsidian.js"
+    "start": "node dist/index.js"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "Mohamed Moughamir <mohamed.moughamir@gmail.com>",
+  "license": "MIT",
   "packageManager": "pnpm@10.13.1",
   "dependencies": {
     "js-yaml": "^4.1.0",

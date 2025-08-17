@@ -1,12 +1,12 @@
-import { EventEmitter } from 'events';
+
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import { createHash } from 'crypto';
+
 // ============================================================================
 // Obsidian Vault Manager
 // ============================================================================
 
-import { ObsidianNote } from './contracts';
+import { ObsidianNote } from './core_types';
 
 export class ObsidianVaultManager {
 	private notes: Map<string, ObsidianNote> = new Map();

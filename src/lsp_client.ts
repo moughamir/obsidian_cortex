@@ -4,10 +4,7 @@
 
 import EventEmitter from "events";
 
-import * as fs from 'fs/promises';
-import * as path from 'path';
-import { createHash } from 'crypto';
-import { LSPServerConfig, MCPMessage, LSPSymbol, LSPPosition } from "./contracts";
+import { LSPServerConfig, MCPMessage, LSPSymbol, LSPPosition } from "./core_types";
 
 
 export class LSPClient extends EventEmitter {

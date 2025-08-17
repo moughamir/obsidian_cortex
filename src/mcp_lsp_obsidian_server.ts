@@ -5,11 +5,11 @@ import { EventEmitter } from 'events';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { createHash } from 'crypto';
-import { KnowledgeContext, MCPMessage } from './contracts';
-import { EnhancedKnowledgeContextSystem } from './ekcs_ts';
-import { MCPServer } from './mcp';
-import { MultiLanguageLSPManager } from './ml_lsp_manager';
-import { ObsidianVaultManager } from './ovm';
+import { KnowledgeContext, MCPMessage } from './core_types';
+import { EnhancedKnowledgeContextSystem } from './enhanced_knowledge_ctx_sys';
+import { MCPServer } from './mcp_server';
+import { MultiLanguageLSPManager } from './multi_lang_lsp_manager';
+import { ObsidianVaultManager } from './obsidian_vault_manager';
 import Parser from 'tree-sitter';
 import TreeSitterJavaScript from 'tree-sitter-javascript';
 import { TreeSitterParser } from './ts_parser';
@@ -125,14 +125,16 @@ export class MCPLSPObsidianServer {
 					},
 					functions: syntaxAnalysis.functions.map((f) => ({
 						type: f.type,
-						text:
-							f.text?.substring(0, 100) + (f.text?.length > 100 ? '...' : ''),
+						text: f.text 
+							? f.text.substring(0, 100) + (f.text.length > 100 ? '...' : '')
+							: '',
 						position: f.startPosition
 					})),
 					classes: syntaxAnalysis.classes.map((c) => ({
 						type: c.type,
-						text:
-							c.text?.substring(0, 100) + (c.text?.length > 100 ? '...' : ''),
+						text: c.text 
+							? c.text.substring(0, 100) + (c.text.length > 100 ? '...' : '')
+							: '',
 						position: c.startPosition
 					})),
 					complexity: syntaxAnalysis.complexity,
@@ -400,7 +402,7 @@ export class MCPLSPObsidianServer {
 				0,
 				1 - context.syntaxAnalysis.complexity / 30
 			);
-			const patternScore = Math.min(context.astPatterns?.length / 5, 1) || 0;
+			const patternScore = Math.min((context.astPatterns?.length || 0) / 5, 1);
 			metrics.codeQuality = (complexityScore + patternScore) / 2;
 		}
 
@@ -544,7 +546,7 @@ export class MCPLSPObsidianServer {
 		);
 		console.log(
 			'Available tools:',
-			Object.keys(this.mcpServer.capabilities.tools)
+			this.mcpServer.getAvailableTools()
 		);
 	}
 }

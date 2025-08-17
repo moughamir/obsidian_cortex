@@ -5,13 +5,15 @@ import { EventEmitter } from 'events';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { createHash } from 'crypto';
-import { KnowledgeContext, LSPSymbol, ObsidianNote } from './contracts';
-import { LSPClient } from './lsp';
-import { ObsidianVaultManager } from './ovm';
+import { KnowledgeContext, LSPSymbol, ObsidianNote } from './core_types';
+import { LSPClient } from './lsp_client';
+import { ObsidianVaultManager } from './obsidian_vault_manager';
+import { TemplateEngine } from './template-engine';
+
 export class KnowledgeContextSystem {
 	constructor(
 		private lspClient: LSPClient,
-		private obsidianVault: ObsidianVaultManager
+		protected obsidianVault: ObsidianVaultManager
 	) {}
 
 	async getContextForFile(filePath: string): Promise<KnowledgeContext> {
@@ -77,39 +79,41 @@ export class KnowledgeContextSystem {
 		filePath: string
 	): Promise<string> {
 		const fileName = path.basename(filePath);
-		const content = `# Code Analysis: ${fileName}
+		
+		// Prepare template data
+		const templateData = {
+			fileName,
+			symbols: context.codeSymbols
+				.map((symbol) => `- **${symbol.name}** (${symbol.kind})`)
+				.join('\n'),
+			dependencies: context.dependencies.map((dep) => `- ${dep}`).join('\n'),
+			relatedNotes: context.relatedNotes
+				.map((note) => `- [[${note.path.replace('.md', '')}]]`)
+				.join('\n'),
+			semanticScore: (context.semanticScore * 100).toFixed(1)
+		};
 
-## Overview
-This note contains analysis and documentation for \`${fileName}\`.
+		// Process template
+		const templatePath = path.join(__dirname, 'templates', 'basic-knowledge-note.template.md');
+		const content = await TemplateEngine.processTemplate(templatePath, templateData);
 
-## Symbols
-${context.codeSymbols
-	.map((symbol) => `- **${symbol.name}** (${symbol.kind})`)
-	.join('\n')}
-
-## Dependencies
-${context.dependencies.map((dep) => `- ${dep}`).join('\n')}
-
-## Related Documentation
-${context.relatedNotes
-	.map((note) => `- [[${note.path.replace('.md', '')}]]`)
-	.join('\n')}
-
-## Semantic Score
-${(context.semanticScore * 100).toFixed(
-	1
-)}% - Indicates how well documented this code is.
-
----
-*Generated automatically by MCP-LSP-Obsidian integration*
-`;
-
-		const noteTitle = `code-analysis-${fileName.replace(/\./g, '-')}`;
-		const notePath = await this.obsidianVault.createNote(noteTitle, content, [
+		// Generate unique note ID using file path and content hash
+		const noteId = this.generateNoteId(filePath, content);
+		const notePath = await this.obsidianVault.createNote(noteId, content, [
 			'code-analysis',
 			'auto-generated'
 		]);
 
 		return notePath;
+	}
+
+	/**
+	 * Generate unique note ID using file path and content hash
+	 */
+	private generateNoteId(filePath: string, content: string): string {
+		const fileName = path.basename(filePath, path.extname(filePath));
+		const pathHash = createHash('sha256').update(filePath).digest('hex').substring(0, 8);
+		const contentHash = createHash('sha256').update(content).digest('hex').substring(0, 8);
+		return `analysis-${fileName}-${pathHash}-${contentHash}`;
 	}
 }

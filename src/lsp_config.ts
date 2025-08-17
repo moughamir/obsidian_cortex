@@ -2,7 +2,7 @@
 // LSP Server Configurations
 // ============================================================================
 
-import { LSPServerConfig } from "./contracts";
+import { LSPServerConfig } from "./core_types";
 
 
 export const LSP_CONFIGS: Record<string, LSPServerConfig> = {

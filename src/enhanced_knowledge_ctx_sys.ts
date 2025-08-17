@@ -1,5 +1,4 @@
 // Enhanced Knowledge Context System with Tree-sitter + LSP
-import { EventEmitter } from 'events';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { createHash } from 'crypto';
@@ -8,17 +7,17 @@ import {
 	LSPSymbol,
 	ObsidianNote,
 	SyntaxAnalysis
-} from './contracts';
-import { KnowledgeContextSystem } from './ikcs';
-import { MultiLanguageLSPManager } from './ml_lsp_manager';
-import { ObsidianVaultManager } from './ovm';
-import Parser from 'tree-sitter';
-import TreeSitterJavaScript from 'tree-sitter-javascript';
+} from './core_types';
+import { KnowledgeContextSystem } from './knowledge_ctx_sys';
+import { MultiLanguageLSPManager } from './multi_lang_lsp_manager';
+import { ObsidianVaultManager } from './obsidian_vault_manager';
 import { TreeSitterParser, TREE_SITTER_CONFIGS } from './ts_parser';
+import { TemplateEngine } from './template-engine';
 
 export class EnhancedKnowledgeContextSystem extends KnowledgeContextSystem {
 	private lspManager: MultiLanguageLSPManager;
 	private treeSitterParser: TreeSitterParser;
+	private contextCache: Map<string, { hash: string, context: KnowledgeContext }> = new Map();
 
 	constructor(
 		lspManager: MultiLanguageLSPManager,
@@ -32,48 +31,80 @@ export class EnhancedKnowledgeContextSystem extends KnowledgeContextSystem {
 	}
 
 	async getContextForFile(filePath: string): Promise<KnowledgeContext> {
-		// Get code symbols from LSP (semantic analysis)
-		const symbols = await this.lspManager.getSymbolsForFile(filePath);
+		try {
+			// Read file content and generate hash for caching
+			const source = await fs.readFile(filePath, 'utf-8');
+			const contentHash = createHash('sha256').update(source).digest('hex');
+			
+			// Check cache first
+			const cached = this.contextCache.get(filePath);
+			if (cached && cached.hash === contentHash) {
+				console.log(`Analysis cache hit for ${filePath}`);
+				return cached.context;
+			}
 
-		// Get syntax analysis from Tree-sitter (structural analysis)
-		const syntaxAnalysis = await this.treeSitterParser.parseFile(filePath);
+			// Perform full analysis if not cached or content changed
+			console.log(`Performing full analysis for ${filePath}`);
 
-		// Detect language and add language-specific context
-		const ext = path.extname(filePath);
-		const languageId = this.getLanguageFromExtension(ext);
+			// Get code symbols from LSP (semantic analysis)
+			const symbols = await this.lspManager.getSymbolsForFile(filePath);
 
-		// Enhanced search using both LSP symbols and Tree-sitter patterns
-		const fileName = path.basename(filePath, path.extname(filePath)); // Corrected extname usage
-		const symbolNames = symbols.map((s) => s.name);
-		const astPatterns = syntaxAnalysis?.patterns || [];
-		const searchTerms = [fileName, languageId, ...symbolNames, ...astPatterns];
-		const searchQuery = searchTerms.filter((term) => term).join(' ');
+			// Get syntax analysis from Tree-sitter (structural analysis)
+			const syntaxAnalysis = await this.treeSitterParser.parseFile(filePath);
 
-		const relatedNotes = await this.obsidianVault.searchNotes(searchQuery, [
-			languageId,
-			'code',
-			'patterns'
-		]);
+			// Detect language and add language-specific context
+			const ext = path.extname(filePath);
+			const languageId = this.getLanguageFromExtension(ext);
 
-		// Calculate enhanced semantic score with Tree-sitter data
-		const semanticScore = this.calculateEnhancedSemanticScore(
-			symbols,
-			relatedNotes,
-			languageId,
-			syntaxAnalysis
-		);
+			// Enhanced search using both LSP symbols and Tree-sitter patterns
+			const fileName = path.basename(filePath, path.extname(filePath));
+			const symbolNames = symbols.map((s) => s.name);
+			const astPatterns = syntaxAnalysis?.patterns || [];
+			const searchTerms = [fileName, languageId, ...symbolNames, ...astPatterns];
+			const searchQuery = searchTerms.filter((term) => term).join(' ');
 
-		return {
-			codeSymbols: symbols,
-			relatedNotes: relatedNotes.slice(0, 5),
-			dependencies: await this.extractLanguageSpecificDependencies(
-				filePath,
-				languageId
-			),
-			semanticScore,
-			syntaxAnalysis,
-			astPatterns
-		};
+			const relatedNotes = await this.obsidianVault.searchNotes(searchQuery, [
+				...(languageId ? [languageId] : []),
+				'code',
+				'patterns'
+			]);
+
+			// Calculate enhanced semantic score with Tree-sitter data
+			const semanticScore = this.calculateEnhancedSemanticScore(
+				symbols,
+				relatedNotes,
+				languageId,
+				syntaxAnalysis
+			);
+
+			const context: KnowledgeContext = {
+				codeSymbols: symbols,
+				relatedNotes: relatedNotes.slice(0, 5),
+				dependencies: await this.extractLanguageSpecificDependencies(
+					filePath,
+					languageId
+				),
+				semanticScore,
+				syntaxAnalysis: syntaxAnalysis || undefined,
+				astPatterns
+			};
+
+			// Cache the result
+			this.contextCache.set(filePath, { hash: contentHash, context });
+			console.log(`Analysis completed and cached for ${filePath}`);
+
+			return context;
+		} catch (error) {
+			console.error(`Failed to get context for ${filePath}:`, error);
+			// Return empty context on error
+			return {
+				codeSymbols: [],
+				relatedNotes: [],
+				dependencies: [],
+				semanticScore: 0,
+				astPatterns: []
+			};
+		}
 	}
 
 	private calculateEnhancedSemanticScore(
@@ -134,84 +165,53 @@ export class EnhancedKnowledgeContextSystem extends KnowledgeContextSystem {
 		const fileName = path.basename(filePath);
 		const { syntaxAnalysis, astPatterns } = context;
 
-		let content = `# Code Analysis: ${fileName}
+		// Prepare template data
+		const templateData = {
+			fileName,
+			lspSymbols: context.codeSymbols
+				.map((symbol) => `- **${symbol.name}** (${symbol.kind})`)
+				.join('\n'),
+			syntaxAnalysis: syntaxAnalysis ? {
+				functionsCount: syntaxAnalysis.functions.length,
+				functions: syntaxAnalysis.functions
+					.slice(0, 10)
+					.map((func) => `- \`${func.text?.substring(0, 50) || func.type}\``)
+					.join('\n'),
+				classesCount: syntaxAnalysis.classes.length,
+				classes: syntaxAnalysis.classes
+					.slice(0, 10)
+					.map((cls) => `- \`${cls.text?.substring(0, 50) || cls.type}\``)
+					.join('\n'),
+				variablesCount: syntaxAnalysis.variables.length,
+				variables: syntaxAnalysis.variables
+					.slice(0, 10)
+					.map((v) => `- \`${v.text?.substring(0, 30) || v.type}\``)
+					.join('\n'),
+				complexity: syntaxAnalysis.complexity,
+				patterns: astPatterns?.map((pattern) => `- \`${pattern}\``).join('\n') || 'None detected',
+				commentsCount: syntaxAnalysis.comments.length
+			} : null,
+			dependencies: context.dependencies.map((dep) => `- ${dep}`).join('\n'),
+			relatedNotes: context.relatedNotes
+				.map((note) => `- [[${note.path.replace('.md', '')}]]`)
+				.join('\n'),
+			qualityMetrics: {
+				semanticScore: (context.semanticScore * 100).toFixed(1),
+				documentationCoverage: syntaxAnalysis
+					? ((syntaxAnalysis.comments.length / Math.max(syntaxAnalysis.functions.length, 1)) * 100).toFixed(1)
+					: 'N/A',
+				structuralComplexity: syntaxAnalysis?.complexity || 'N/A'
+			},
+			recommendations: this.generateRecommendations(context)
+		};
 
-## Overview
-This note contains comprehensive analysis for \`${fileName}\` using LSP + Tree-sitter.
+		// Process template
+		const templatePath = path.join(__dirname, 'templates', 'knowledge-note.template.md');
+		const content = await TemplateEngine.processTemplate(templatePath, templateData);
 
-## LSP Symbols (Semantic Analysis)
-${context.codeSymbols
-	.map((symbol) => `- **${symbol.name}** (${symbol.kind})`)
-	.join('\n')}`;
-
-		if (syntaxAnalysis) {
-			content += `
-## Tree-sitter Analysis (Structural Analysis)
-### Functions (${syntaxAnalysis.functions.length})
-${syntaxAnalysis.functions
-	.slice(0, 10)
-	.map((func) => `- \`${func.text?.substring(0, 50) || func.type}\``)
-	.join('\n')}
-
-### Classes/Types (${syntaxAnalysis.classes.length})
-${syntaxAnalysis.classes
-	.slice(0, 10)
-	.map((cls) => `- \`${cls.text?.substring(0, 50) || cls.type}\``)
-	.join('\n')}
-
-### Variables (${syntaxAnalysis.variables.length})
-${syntaxAnalysis.variables
-	.slice(0, 10)
-	.map((v) => `- \`${v.text?.substring(0, 30) || v.type}\``)
-	.join('\n')}
-
-### Complexity Score
-**${syntaxAnalysis.complexity}** - Cyclomatic complexity measure
-
-### Code Patterns
-${
-	astPatterns?.map((pattern) => `- \`${pattern}\``).join('\n') ||
-	'None detected'
-}
-
-### Comments Coverage
-${syntaxAnalysis.comments.length} comments for ${
-				syntaxAnalysis.functions.length
-			} functions`;
-		}
-
-		content += `
-
-## Dependencies
-${context.dependencies.map((dep) => `- ${dep}`).join('\n')}
-
-## Related Documentation
-${context.relatedNotes
-	.map((note) => `- [[${note.path.replace('.md', '')}]]`)
-	.join('\n')}
-
-## Quality Metrics
-- **Semantic Score**: ${(context.semanticScore * 100).toFixed(1)}%
-- **Documentation Coverage**: ${
-			syntaxAnalysis
-				? (
-						(syntaxAnalysis.comments.length /
-							Math.max(syntaxAnalysis.functions.length, 1)) *
-						100
-				  ).toFixed(1)
-				: 'N/A'
-		}%
-- **Structural Complexity**: ${syntaxAnalysis?.complexity || 'N/A'}
-
-## Recommendations
-${this.generateRecommendations(context)}
-
----
-*Generated automatically by MCP-LSP-Tree-sitter-Obsidian integration*
-`;
-
-		const noteTitle = `enhanced-analysis-${fileName.replace(/\./g, '-')}`;
-		const notePath = await this.obsidianVault.createNote(noteTitle, content, [
+		// Generate unique note ID using file path and content hash
+		const noteId = this.generateEnhancedNoteId(filePath, content);
+		const notePath = await this.obsidianVault.createNote(noteId, content, [
 			'code-analysis',
 			'tree-sitter',
 			'lsp',
@@ -219,6 +219,44 @@ ${this.generateRecommendations(context)}
 		]);
 
 		return notePath;
+	}
+
+	/**
+	 * Generate unique enhanced note ID using file path and content hash
+	 */
+	private generateEnhancedNoteId(filePath: string, content: string): string {
+		const fileName = path.basename(filePath, path.extname(filePath));
+		const pathHash = createHash('sha256').update(filePath).digest('hex').substring(0, 8);
+		const contentHash = createHash('sha256').update(content).digest('hex').substring(0, 8);
+		return `enhanced-analysis-${fileName}-${pathHash}-${contentHash}`;
+	}
+
+	private calculateDocumentationCoverage(context: KnowledgeContext): number {
+		if (!context.syntaxAnalysis) return 0;
+
+		const totalFunctions = context.syntaxAnalysis.functions.length;
+		const totalComments = context.syntaxAnalysis.comments.length;
+
+		if (totalFunctions === 0) return 1; // No functions = perfect coverage
+		return Math.min(totalComments / totalFunctions, 1);
+	}
+
+	/**
+	 * Clear the analysis context cache
+	 */
+	clearContextCache(): void {
+		this.contextCache.clear();
+		console.log('Analysis context cache cleared');
+	}
+
+	/**
+	 * Get analysis cache statistics
+	 */
+	getContextCacheStats(): { size: number, entries: string[] } {
+		return {
+			size: this.contextCache.size,
+			entries: Array.from(this.contextCache.keys())
+		};
 	}
 
 	private generateRecommendations(context: KnowledgeContext): string {

@@ -1,11 +1,10 @@
 // ============================================================================
 // Usage Example with Tree-sitter
 // ============================================================================
-import { EventEmitter } from 'events';
-import * as fs from 'fs/promises';
-import * as path from 'path';
-import { createHash } from 'crypto';
-import { MCPLSPObsidianServer } from './integrator';
+
+import { MCPLSPObsidianServer } from './mcp_lsp_obsidian_server';
+
+
 export async function main() {
 	const server = new MCPLSPObsidianServer('/path/to/obsidian/vault');
 
@@ -72,4 +71,4 @@ export async function main() {
 }
 
 // Uncomment to run
-// main().catch(console.error);
+main().catch(console.error);

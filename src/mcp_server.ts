@@ -3,8 +3,8 @@
 // ============================================================================
 
 import EventEmitter from "events";
-import { MCPMessage } from "./contracts";
-import { MultiLanguageLSPManager } from "./ml_lsp_manager";
+import { MCPMessage } from "./core_types";
+import { MultiLanguageLSPManager } from "./multi_lang_lsp_manager";
 import { LSP_CONFIGS } from "./lsp_config";
 
 export class MCPServer extends EventEmitter {
@@ -31,6 +31,20 @@ export class MCPServer extends EventEmitter {
 
 	registerResource(uri: string, handler: Function) {
 		this.resources.set(uri, handler);
+	}
+
+	/**
+	 * Get server capabilities (public accessor)
+	 */
+	getCapabilities(): any {
+		return this.capabilities;
+	}
+
+	/**
+	 * Get available tool names
+	 */
+	getAvailableTools(): string[] {
+		return Object.keys(this.capabilities.tools);
 	}
 
 	async handleRequest(message: MCPMessage): Promise<MCPMessage> {

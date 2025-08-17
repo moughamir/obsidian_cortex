@@ -15,10 +15,10 @@ This project provides an intelligent backend service designed to integrate with 
 
 The system is comprised of four main components:
 
-1.  **MCP Server**: The primary interface for the AI assistant. It handles requests and orchestrates calls to the various tools.
-2.  **Multi-Language LSP Manager**: Manages connections to language servers (e.g., `typescript-language-server`, `pylsp`) to provide semantic analysis of code.
-3.  **Tree-sitter Parser**: Parses source code into a concrete syntax tree, allowing for detailed structural analysis, complexity calculation, and pattern matching.
-4.  **Obsidian Vault Manager**: Manages the connection to a local Obsidian vault, enabling the system to read, search, and create Markdown-based documentation.
+1. **MCP Server**: The primary interface for the AI assistant. It handles requests and orchestrates calls to the various tools.
+2. **Multi-Language LSP Manager**: Manages connections to language servers (e.g., `typescript-language-server`, `pylsp`) to provide semantic analysis of code.
+3. **Tree-sitter Parser**: Parses source code into a concrete syntax tree, allowing for detailed structural analysis, complexity calculation, and pattern matching.
+4. **Obsidian Vault Manager**: Manages the connection to a local Obsidian vault, enabling the system to read, search, and create Markdown-based documentation.
 
 ## Project Setup and Installation
 
@@ -29,18 +29,20 @@ The system is comprised of four main components:
 
 ### Installation
 
-1.  Clone the repository:
+1. Clone the repository:
+
     ```bash
     git clone <repository-url>
     cd obsidian_mcp
     ```
 
-2.  Install the required npm packages:
+2. Install the required npm packages:
+
     ```bash
     pnpm install
     ```
 
-3.  **Install External Language Servers (Required)**:
+3. **Install External Language Servers (Required)**:
     This project relies on external command-line tools for language analysis. You must install the ones relevant to your projects. Examples:
 
     - **Rust**: `rustup component add rust-analyzer`
@@ -48,20 +50,22 @@ The system is comprised of four main components:
     - **Python**: `pip install 'python-lsp-server[all]'`
     - **Terraform**: Install `terraform-ls` from the official HashiCorp documentation.
 
-    Refer to the `LSP_CONFIGS` object in `mcp_lsp_obsidian.ts` for a full list of required commands.
+    Refer to the `LSP_CONFIGS` object in `lsp_config.ts` for a full list of required commands.
 
 ## Usage
 
-1.  **Configure the Vault Path**: Before running, you must edit the `main` function in `mcp_lsp_obsidian.ts` and replace `'/path/to/obsidian/vault'` with the actual absolute path to your Obsidian vault.
+1. **Configure the Vault Path**: Before running, you must edit the `main` function in `mcp_lsp_obsidian.ts` and replace `'/path/to/obsidian/vault'` with the actual absolute path to your Obsidian vault.
 
-2.  **Build the Project**:
+2. **Build the Project**:
     Compile the TypeScript code into JavaScript:
+
     ```bash
     pnpm run build
     ```
 
-3.  **Start the Server**:
+3. **Start the Server**:
     Run the compiled code:
+
     ```bash
     pnpm run start
     ```

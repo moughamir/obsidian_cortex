@@ -5,12 +5,14 @@ import { EventEmitter } from 'events';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { createHash } from 'crypto';
-import { LSPSymbol } from './contracts';
-import { LSPClient } from './lsp';
+import { LSPSymbol } from './core_types';
+import { LSPClient } from './lsp_client';
 import { LSP_CONFIGS } from './lsp_config';
+
 export class MultiLanguageLSPManager {
 	private lspClients: Map<string, LSPClient> = new Map();
 	private fileExtensionMap: Map<string, string> = new Map();
+	private symbolCache: Map<string, { hash: string, symbols: LSPSymbol[] }> = new Map();
 
 	constructor() {
 		this.buildFileExtensionMap();
@@ -63,11 +65,29 @@ export class MultiLanguageLSPManager {
 	}
 
 	async getSymbolsForFile(filePath: string): Promise<LSPSymbol[]> {
-		const client = await this.getOrCreateLSPClient(filePath);
-		if (!client) return [];
-
 		try {
-			return await client.getSymbols(`file://${filePath}`);
+			// Read file content and generate hash
+			const source = await fs.readFile(filePath, 'utf-8');
+			const contentHash = createHash('sha256').update(source).digest('hex');
+			
+			// Check cache first
+			const cached = this.symbolCache.get(filePath);
+			if (cached && cached.hash === contentHash) {
+				console.log(`LSP cache hit for ${filePath}`);
+				return cached.symbols;
+			}
+
+			// Get symbols from LSP if not cached or content changed
+			const client = await this.getOrCreateLSPClient(filePath);
+			if (!client) return [];
+
+			const symbols = await client.getSymbols(`file://${filePath}`);
+			
+			// Cache the result
+			this.symbolCache.set(filePath, { hash: contentHash, symbols });
+			console.log(`LSP symbols fetched and cached for ${filePath}`);
+			
+			return symbols;
 		} catch (error) {
 			console.error(`Failed to get symbols for ${filePath}:`, error);
 			return [];
@@ -89,5 +109,23 @@ export class MultiLanguageLSPManager {
 			LSP_CONFIGS[languageId]?.settings ||
 			{}
 		);
+	}
+
+	/**
+	 * Clear the LSP symbol cache
+	 */
+	clearSymbolCache(): void {
+		this.symbolCache.clear();
+		console.log('LSP symbol cache cleared');
+	}
+
+	/**
+	 * Get LSP cache statistics
+	 */
+	getSymbolCacheStats(): { size: number, entries: string[] } {
+		return {
+			size: this.symbolCache.size,
+			entries: Array.from(this.symbolCache.keys())
+		};
 	}
 }
