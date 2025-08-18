@@ -4,6 +4,9 @@ import { KnowledgeContext, MCPMessage } from "./core_types";
 import { EnhancedKnowledgeContextSystem } from "./enhanced_knowledge_ctx_sys";
 import { MCPServer } from "./mcp_server";
 import { MultiLanguageLSPManager } from "./multi_lang_lsp_manager";
+import { ConcurrentLSPManager } from "./concurrent_lsp_manager";
+import { getThreadPool, shutdownThreadPool } from "./thread_pool_manager";
+import { getCache, destroyAllCaches } from "./thread_safe_cache";
 import { ObsidianVaultManager } from "./obsidian_vault_manager";
 
 import { TreeSitterParser } from "./ts_parser";
@@ -11,67 +14,73 @@ import { LSP_CONFIGS } from "./lsp_config";
 
 export class MCPLSPObsidianServer {
   private mcpServer: MCPServer;
-  private lspManager: MultiLanguageLSPManager;
+  private lspManager: ConcurrentLSPManager;
   private treeSitterParser: TreeSitterParser;
-  private obsidianVault: ObsidianVaultManager;
-  private knowledgeSystem: EnhancedKnowledgeContextSystem;
+  private vaultManager: ObsidianVaultManager;
+  private knowledgeContextSystem: EnhancedKnowledgeContextSystem;
+  private threadPool = getThreadPool();
+  private enableMultiThreading: boolean;
 
-  constructor(vaultPath: string) {
-    this.lspManager = new MultiLanguageLSPManager(); // Initialize LSP manager first
-    this.mcpServer = new MCPServer(this.lspManager); // Pass LSP manager to MCPServer
+  constructor(
+    vaultPath: string,
+    port: number = 3000,
+    languageFocus?: string,
+    enableMultiThreading: boolean = true
+  ) {
+    this.enableMultiThreading = enableMultiThreading;
+    this.lspManager = new ConcurrentLSPManager({
+      maxConcurrency: 4,
+      enableCaching: true,
+      cacheOptions: { maxSize: 1000, defaultTTL: 300000 } // 5 minutes TTL
+    });
+    this.mcpServer = new MCPServer(this.lspManager);
     this.treeSitterParser = new TreeSitterParser();
-    this.obsidianVault = new ObsidianVaultManager(vaultPath);
-    this.knowledgeSystem = new EnhancedKnowledgeContextSystem(
+    this.vaultManager = new ObsidianVaultManager(vaultPath);
+    this.knowledgeContextSystem = new EnhancedKnowledgeContextSystem(
       this.lspManager,
-      this.obsidianVault,
+      this.vaultManager,
       this.treeSitterParser
     );
   }
 
   async initialize() {
-    await this.obsidianVault.initialize();
+    await this.vaultManager.initialize();
     this.registerTools();
 
     console.log("MCP-LSP-Tree-sitter-Obsidian server initialized");
-    console.log(
-      "LSP Languages:",
-      await this.lspManager.getAllSupportedLanguages()
-    );
+    const lspLanguages = this.lspManager.getAvailableLanguages();
+    console.log("LSP Languages:", lspLanguages);
     console.log(
       "Tree-sitter Languages:",
       await this.treeSitterParser.getSupportedLanguages()
     );
+    console.log("Multi-threading enabled:", this.enableMultiThreading);
+    if (this.enableMultiThreading) {
+      console.log("Thread pool status:", this.threadPool.getStatus());
+    }
   }
 
   private registerTools() {
     this.mcpServer.registerLspTools();
     this.mcpServer.registerTool(
       "analyze_code_enhanced",
-      async (args: any) => {
-        const context = await this.knowledgeSystem.getContextForFile(
-          args.filePath
-        );
-        return {
-          symbols: context.codeSymbols,
-          dependencies: context.dependencies,
-          syntaxAnalysis: context.syntaxAnalysis
-            ? {
-                functions: context.syntaxAnalysis.functions.length,
-                classes: context.syntaxAnalysis.classes.length,
-                variables: context.syntaxAnalysis.variables.length,
-                complexity: context.syntaxAnalysis.complexity,
-                patterns: context.syntaxAnalysis.patterns,
-              }
-            : null,
-          relatedNotes: context.relatedNotes.map((note) => ({
-            title: note.path,
-            tags: note.tags,
-            excerpt: note.content.substring(0, 200) + "...",
-          })),
-          semanticScore: context.semanticScore,
-          astPatterns: context.astPatterns,
-          qualityMetrics: this.calculateQualityMetrics(context),
-        };
+      async (filePath: string) => {
+        try {
+          const context = await this.knowledgeContextSystem.getContextForFile(
+            filePath
+          );
+          return {
+            success: true,
+            context,
+            timestamp: new Date().toISOString(),
+            multiThreaded: this.enableMultiThreading,
+          };
+        } catch (error) {
+          return {
+            success: false,
+            error: error instanceof Error ? error.message : String(error),
+          };
+        }
       },
       {
         description: "Enhanced code analysis using both LSP and Tree-sitter",
@@ -143,7 +152,7 @@ export class MCPLSPObsidianServer {
         const results = [];
 
         const searchTags = [...languages, "code", "patterns"];
-        const notes = await this.obsidianVault.searchNotes(pattern, searchTags);
+        const notes = await this.vaultManager.searchNotes(pattern, searchTags);
 
         for (const note of notes.slice(0, 10)) {
           const codeReferences = this.extractCodeReferences(note.content);
@@ -183,11 +192,11 @@ export class MCPLSPObsidianServer {
     this.mcpServer.registerTool(
       "create_enhanced_knowledge_note",
       async (args: any) => {
-        const context = await this.knowledgeSystem.getContextForFile(
+        const context = await this.knowledgeContextSystem.getContextForFile(
           args.filePath
         );
         const notePath =
-          await this.knowledgeSystem.generateEnhancedKnowledgeNote(
+          await this.knowledgeContextSystem.generateEnhancedKnowledgeNote(
             context,
             args.filePath
           );
@@ -217,7 +226,7 @@ export class MCPLSPObsidianServer {
     this.mcpServer.registerTool(
       "suggest_refactoring",
       async (args: any) => {
-        const context = await this.knowledgeSystem.getContextForFile(
+        const context = await this.knowledgeContextSystem.getContextForFile(
           args.filePath
         );
         const suggestions = this.generateRefactoringSuggestions(
@@ -250,7 +259,7 @@ export class MCPLSPObsidianServer {
     this.mcpServer.registerTool(
       "search_knowledge",
       async (args: any) => {
-        const notes = await this.obsidianVault.searchNotes(
+        const notes = await this.vaultManager.searchNotes(
           args.query,
           args.tags
         );
@@ -282,7 +291,7 @@ export class MCPLSPObsidianServer {
     this.mcpServer.registerTool(
       "get_related_notes",
       async (args: any) => {
-        const related = await this.obsidianVault.getRelatedNotes(
+        const related = await this.vaultManager.getRelatedNotes(
           args.notePath,
           args.maxResults || 10
         );
@@ -311,21 +320,21 @@ export class MCPLSPObsidianServer {
 
     this.mcpServer.registerTool(
       "get_parser_info",
-      async () => {
-        const lspLanguages = await this.lspManager.getAllSupportedLanguages();
+      async (query: string) => {
+        const supportedLanguages = this.lspManager.getAvailableLanguages();
         const treeSitterLanguages =
           await this.treeSitterParser.getSupportedLanguages();
 
-        const parserInfo: Record<string, any> = {};
+        const languageInfo: Record<string, any> = {};
         const allLanguages = [
-          ...new Set([...lspLanguages, ...treeSitterLanguages]),
+          ...new Set([...supportedLanguages, ...treeSitterLanguages]),
         ];
 
         for (const lang of allLanguages) {
-          parserInfo[lang] = {
-            lspSupported: lspLanguages.includes(lang),
+          languageInfo[lang] = {
+            lspSupported: supportedLanguages.includes(lang),
             treeSitterSupported: treeSitterLanguages.includes(lang),
-            lspConfig: lspLanguages.includes(lang) ? LSP_CONFIGS[lang] : null,
+            lspConfig: supportedLanguages.includes(lang) ? LSP_CONFIGS[lang] : null,
             treeSitterConfig: treeSitterLanguages.includes(lang)
               ? await this.treeSitterParser.getLanguageInfo(lang)
               : null,
@@ -335,17 +344,22 @@ export class MCPLSPObsidianServer {
         return {
           summary: {
             totalLanguages: allLanguages.length,
-            lspOnly: lspLanguages.filter(
+            lspOnly: supportedLanguages.filter(
               (l) => !treeSitterLanguages.includes(l)
             ),
             treeSitterOnly: treeSitterLanguages.filter(
-              (l) => !lspLanguages.includes(l)
+              (l: string) => !supportedLanguages.includes(l)
             ),
-            bothSupported: lspLanguages.filter((l) =>
+            bothSupported: supportedLanguages.filter((l: string) =>
               treeSitterLanguages.includes(l)
             ),
           },
-          details: parserInfo,
+          languages: languageInfo,
+          multiThreading: {
+            enabled: this.enableMultiThreading,
+            threadPoolStatus: this.enableMultiThreading ? this.threadPool.getStatus() : null,
+            performanceMetrics: this.enableMultiThreading ? this.lspManager.getPerformanceMetrics() : null,
+          },
         };
       },
       {

@@ -78,16 +78,6 @@ export interface KnowledgeContext {
   astPatterns?: string[];
 }
 
-export interface LSPServerConfig {
-  command: string;
-  args: string[];
-  languageId: string;
-  fileExtensions: string[];
-  initializationOptions?: any;
-  settings?: any;
-  customCapabilities?: any;
-}
-
 export interface TreeSitterLanguageConfig {
   languageId: string;
   fileExtensions: string[];
@@ -100,15 +90,15 @@ export interface TreeSitterLanguageConfig {
     comments: string;
   };
 }
-
 export interface LSPServerConfig {
-  command: string;
   args: string[];
-  languageId: string;
+  command: string;
+  customCapabilities?: any;
+  env?: Record<string, string>;
   fileExtensions: string[];
   initializationOptions?: any;
+  languageId: string;
   settings?: any;
-  customCapabilities?: any;
 }
 
 export interface CLIOptions {
@@ -119,4 +109,30 @@ export interface CLIOptions {
   quiet: boolean;
   language?: string;
   tui: boolean;
+}
+export interface WorkerTask {
+  id: string;
+  type: "parse_file" | "analyze_symbols" | "process_vault" | "generate_context";
+  data: any;
+  priority?: number;
+}
+
+export interface WorkerResult {
+  taskId: string;
+  success: boolean;
+  result?: any;
+  error?: string;
+  executionTime: number;
+}
+
+export interface ThreadPoolOptions {
+  maxWorkers?: number;
+  maxQueueSize?: number;
+  workerTimeout?: number;
+  enableMetrics?: boolean;
+}
+export interface ConcurrentLSPOptions {
+  maxConcurrency?: number;
+  enableCaching?: boolean;
+  cacheOptions?: any;
 }

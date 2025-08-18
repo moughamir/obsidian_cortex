@@ -1,4 +1,6 @@
 import { LSPServerConfig } from "./core_types";
+import * as path from "path";
+import * as os from "os";
 
 export const LSP_CONFIGS: Record<string, LSPServerConfig> = {
   typescript: {
@@ -6,6 +8,9 @@ export const LSP_CONFIGS: Record<string, LSPServerConfig> = {
     args: ["--stdio"],
     languageId: "typescript",
     fileExtensions: [".ts", ".tsx", ".js", ".jsx"],
+    env: {
+      NODE_PATH: process.env.NODE_PATH || ""
+    },
     initializationOptions: {
       preferences: {
         includeInlayParameterNameHints: "all",
@@ -19,12 +24,17 @@ export const LSP_CONFIGS: Record<string, LSPServerConfig> = {
     args: [],
     languageId: "python",
     fileExtensions: [".py"],
-    settings: {
-      pylsp: {
-        plugins: {
-          pycodestyle: { enabled: true },
-          pylint: { enabled: true },
-          rope_completion: { enabled: true },
+    env: {
+      PYTHONPATH: process.env.PYTHONPATH || ""
+    },
+    initializationOptions: {
+      settings: {
+        pylsp: {
+          plugins: {
+            pycodestyle: { enabled: true },
+            pylint: { enabled: true },
+            rope_completion: { enabled: true },
+          },
         },
       },
     },
@@ -35,6 +45,10 @@ export const LSP_CONFIGS: Record<string, LSPServerConfig> = {
     args: [],
     languageId: "rust",
     fileExtensions: [".rs"],
+    env: {
+      CARGO_HOME: process.env.CARGO_HOME || path.join(os.homedir(), ".cargo"),
+      RUSTUP_HOME: process.env.RUSTUP_HOME || path.join(os.homedir(), ".rustup")
+    },
     initializationOptions: {
       cargo: { buildScripts: { enable: true } },
       procMacro: { enable: true },
@@ -46,6 +60,10 @@ export const LSP_CONFIGS: Record<string, LSPServerConfig> = {
     args: [],
     languageId: "go",
     fileExtensions: [".go"],
+    env: {
+      GOPATH: process.env.GOPATH || path.join(os.homedir(), "go"),
+      GOROOT: process.env.GOROOT || "/usr/local/go"
+    },
     initializationOptions: {
       usePlaceholders: true,
       completeFunctionCalls: true,
@@ -54,9 +72,15 @@ export const LSP_CONFIGS: Record<string, LSPServerConfig> = {
 
   java: {
     command: "jdtls",
-    args: [],
+    args: [
+      "-configuration", path.join(os.homedir(), ".cache/jdtls/config"),
+      "-data", path.join(os.homedir(), ".cache/jdtls/workspace")
+    ],
     languageId: "java",
     fileExtensions: [".java"],
+    env: {
+      JAVA_HOME: process.env.JAVA_HOME || "/usr/lib/jvm/default"
+    },
     initializationOptions: {
       workspaceFolders: null,
       settings: {
@@ -72,14 +96,18 @@ export const LSP_CONFIGS: Record<string, LSPServerConfig> = {
     args: ["--languageserver", "--hostPID", process.pid.toString()],
     languageId: "csharp",
     fileExtensions: [".cs"],
+    env: {
+      DOTNET_ROOT: process.env.DOTNET_ROOT || "/usr/share/dotnet"
+    },
     initializationOptions: {},
   },
 
   cpp: {
     command: "clangd",
-    args: ["--background-index"],
+    args: ["--background-index", "--clang-tidy"],
     languageId: "cpp",
     fileExtensions: [".cpp", ".cc", ".cxx", ".c", ".h", ".hpp"],
+    env: {},
     initializationOptions: {
       compilationDatabasePath: "",
       clangdFileStatus: true,
@@ -91,8 +119,9 @@ export const LSP_CONFIGS: Record<string, LSPServerConfig> = {
     args: ["--stdio"],
     languageId: "php",
     fileExtensions: [".php"],
+    env: {},
     initializationOptions: {
-      storagePath: "/tmp/intelephense",
+      storagePath: path.join(os.tmpdir(), "intelephense"),
       clearCache: false,
     },
   },
@@ -102,6 +131,10 @@ export const LSP_CONFIGS: Record<string, LSPServerConfig> = {
     args: ["stdio"],
     languageId: "ruby",
     fileExtensions: [".rb"],
+    env: {
+      GEM_HOME: process.env.GEM_HOME || path.join(os.homedir(), ".gem"),
+      GEM_PATH: process.env.GEM_PATH || path.join(os.homedir(), ".gem")
+    },
     initializationOptions: {
       diagnostics: true,
       completion: true,

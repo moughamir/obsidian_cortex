@@ -47,7 +47,7 @@ export class EnhancedKnowledgeContextSystem extends KnowledgeContextSystem {
 
       console.log(`Performing full analysis for ${filePath}`);
 
-      const symbols = await this.lspManager.getSymbolsForFile(filePath);
+      const lspSymbols = await this.lspManager.getSymbols(filePath);
 
       const syntaxAnalysis = await this.treeSitterParser.parseFile(filePath);
 
@@ -55,7 +55,7 @@ export class EnhancedKnowledgeContextSystem extends KnowledgeContextSystem {
       const languageId = this.getLanguageFromExtension(ext);
 
       const fileName = path.basename(filePath, path.extname(filePath));
-      const symbolNames = symbols.map((s) => s.name);
+      const symbolNames = lspSymbols.map((s) => s.name);
       const astPatterns = syntaxAnalysis?.patterns || [];
       const searchTerms = [
         fileName,
@@ -72,14 +72,14 @@ export class EnhancedKnowledgeContextSystem extends KnowledgeContextSystem {
       ]);
 
       const semanticScore = this.calculateEnhancedSemanticScore(
-        symbols,
+        lspSymbols,
         relatedNotes,
         languageId,
         syntaxAnalysis
       );
 
       const context: KnowledgeContext = {
-        codeSymbols: symbols,
+        codeSymbols: lspSymbols,
         relatedNotes: relatedNotes.slice(0, 5),
         dependencies: await this.extractLanguageSpecificDependencies(
           filePath,

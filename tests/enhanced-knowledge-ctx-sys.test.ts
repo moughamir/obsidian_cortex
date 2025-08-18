@@ -26,8 +26,11 @@ describe("EnhancedKnowledgeContextSystem", () => {
   beforeEach(() => {
     // Create mock instances
     mockLspManager = {
-      getSymbolsForFile: vi.fn(),
-    };
+      getSymbols: vi.fn(),
+      getAvailableLanguages: vi.fn(),
+      getOrCreateLSPClient: vi.fn(),
+      getCacheStats: vi.fn(),
+    } as any;
 
     mockVaultManager = {
       searchNotes: vi.fn(),
@@ -230,7 +233,7 @@ describe("EnhancedKnowledgeContextSystem", () => {
       mockFs.readFile.mockResolvedValueOnce(mockContent2);
       await enhancedSystem.getContextForFile(filePath);
 
-      expect(mockLspManager.getSymbolsForFile).toHaveBeenCalledTimes(2);
+      expect(mockLspManager.getSymbols).toHaveBeenCalledTimes(2);
     });
 
     it("should provide cache statistics", () => {

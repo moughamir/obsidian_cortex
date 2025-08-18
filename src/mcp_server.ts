@@ -105,10 +105,10 @@ export class MCPServer extends EventEmitter {
     this.registerTool(
       "get_supported_languages",
       async () => {
-        const languages = await this.lspManager.getAllSupportedLanguages();
+        const supportedLanguages = this.lspManager.getAvailableLanguages();
         const languageInfo: Record<string, any> = {};
 
-        for (const lang of languages) {
+        for (const lang of supportedLanguages) {
           const config = LSP_CONFIGS[lang];
           // Ensure client is initialized to get capabilities, or use config as fallback
           const client = this.lspManager.getLspClient(lang); // Assuming a method to get client
