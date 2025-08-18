@@ -1,116 +1,111 @@
-// ============================================================================
-// LSP Server Configurations
-// ============================================================================
-
 import { LSPServerConfig } from "./core_types";
-
 
 export const LSP_CONFIGS: Record<string, LSPServerConfig> = {
   typescript: {
-    command: 'typescript-language-server',
-    args: ['--stdio'],
-    languageId: 'typescript',
-    fileExtensions: ['.ts', '.tsx', '.js', '.jsx'],
+    command: "typescript-language-server",
+    args: ["--stdio"],
+    languageId: "typescript",
+    fileExtensions: [".ts", ".tsx", ".js", ".jsx"],
     initializationOptions: {
       preferences: {
-        includeInlayParameterNameHints: 'all',
-        includeInlayFunctionParameterTypeHints: true
-      }
-    }
+        includeInlayParameterNameHints: "all",
+        includeInlayFunctionParameterTypeHints: true,
+      },
+    },
   },
-  
+
   python: {
-    command: 'pylsp',
+    command: "pylsp",
     args: [],
-    languageId: 'python',
-    fileExtensions: ['.py'],
+    languageId: "python",
+    fileExtensions: [".py"],
     settings: {
       pylsp: {
         plugins: {
           pycodestyle: { enabled: true },
           pylint: { enabled: true },
-          rope_completion: { enabled: true }
-        }
-      }
-    }
+          rope_completion: { enabled: true },
+        },
+      },
+    },
   },
 
   rust: {
-    command: 'rust-analyzer',
+    command: "rust-analyzer",
     args: [],
-    languageId: 'rust',
-    fileExtensions: ['.rs'],
+    languageId: "rust",
+    fileExtensions: [".rs"],
     initializationOptions: {
       cargo: { buildScripts: { enable: true } },
-      procMacro: { enable: true }
-    }
+      procMacro: { enable: true },
+    },
   },
 
   go: {
-    command: 'gopls',
+    command: "gopls",
     args: [],
-    languageId: 'go',
-    fileExtensions: ['.go'],
+    languageId: "go",
+    fileExtensions: [".go"],
     initializationOptions: {
       usePlaceholders: true,
-      completeFunctionCalls: true
-    }
+      completeFunctionCalls: true,
+    },
   },
 
   java: {
-    command: 'jdtls',
+    command: "jdtls",
     args: [],
-    languageId: 'java',
-    fileExtensions: ['.java'],
+    languageId: "java",
+    fileExtensions: [".java"],
     initializationOptions: {
       workspaceFolders: null,
       settings: {
         java: {
-          configuration: { runtimes: [] }
-        }
-      }
-    }
+          configuration: { runtimes: [] },
+        },
+      },
+    },
   },
 
   csharp: {
-    command: 'OmniSharp',
-    args: ['--languageserver', '--hostPID', process.pid.toString()],
-    languageId: 'csharp',
-    fileExtensions: ['.cs'],
-    initializationOptions: {}
+    command: "OmniSharp",
+    args: ["--languageserver", "--hostPID", process.pid.toString()],
+    languageId: "csharp",
+    fileExtensions: [".cs"],
+    initializationOptions: {},
   },
 
   cpp: {
-    command: 'clangd',
-    args: ['--background-index'],
-    languageId: 'cpp',
-    fileExtensions: ['.cpp', '.cc', '.cxx', '.c', '.h', '.hpp'],
+    command: "clangd",
+    args: ["--background-index"],
+    languageId: "cpp",
+    fileExtensions: [".cpp", ".cc", ".cxx", ".c", ".h", ".hpp"],
     initializationOptions: {
-      compilationDatabasePath: '',
-      clangdFileStatus: true
-    }
+      compilationDatabasePath: "",
+      clangdFileStatus: true,
+    },
   },
 
   php: {
-    command: 'intelephense',
-    args: ['--stdio'],
-    languageId: 'php',
-    fileExtensions: ['.php'],
+    command: "intelephense",
+    args: ["--stdio"],
+    languageId: "php",
+    fileExtensions: [".php"],
     initializationOptions: {
-      storagePath: '/tmp/intelephense',
-      clearCache: false
-    }
+      storagePath: "/tmp/intelephense",
+      clearCache: false,
+    },
   },
 
   ruby: {
-    command: 'solargraph',
-    args: ['stdio'],
-    languageId: 'ruby',
-    fileExtensions: ['.rb'],
+    command: "solargraph",
+    args: ["stdio"],
+    languageId: "ruby",
+    fileExtensions: [".rb"],
     initializationOptions: {
       diagnostics: true,
       completion: true,
-      hover: true
-    }
-  }
+      hover: true,
+    },
+  },
 };

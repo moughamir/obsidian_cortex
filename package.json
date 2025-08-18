@@ -4,21 +4,28 @@
   "description": "MCP-LSP-Obsidian Integration System",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "vitest",
+    "test:watch": "vitest --watch",
+    "test:coverage": "vitest --coverage",
     "build": "tsc",
     "start": "node dist/index.js"
   },
   "keywords": [],
-  "author": "Mohamed Moughamir <mohamed.moughamir@gmail.com>",
+  "author": {
+    "name": "Mohamed Moughamir",
+    "email": "moughamir@gmail.com"
+  },
   "license": "MIT",
   "packageManager": "pnpm@10.13.1",
   "dependencies": {
+    "commander": "^14.0.0",
     "js-yaml": "^4.1.0",
     "tree-sitter": "^0.25.0"
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^24.3.0",
+    "@vitest/coverage-v8": "^2.0.0",
     "tree-sitter-cpp": "^0.23.4",
     "tree-sitter-go": "^0.23.4",
     "tree-sitter-java": "^0.23.5",
@@ -30,6 +37,7 @@
     "tree-sitter-typescript": "^0.23.2",
     "typescript": "^5.9.2",
     "typescript-language-server": "^4.4.0",
+    "vitest": "^2.0.0",
     "vscode-langservers-extracted": "^4.10.0"
   }
 }

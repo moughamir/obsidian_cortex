@@ -36,6 +36,9 @@ export class TemplateEngine {
 		// Handle nested object properties like {{syntaxAnalysis.complexity}}
 		result = this.processNestedProperties(result, data);
 
+		// Handle any remaining unmatched variables by replacing them with empty strings
+		result = result.replace(/\{\{[^}]+\}\}/g, '');
+
 		return result;
 	}
 
@@ -47,6 +50,11 @@ export class TemplateEngine {
 		
 		return template.replace(conditionalRegex, (match, condition, content) => {
 			const conditionValue = data[condition];
+			// Handle arrays: empty arrays are falsy, non-empty arrays are truthy
+			if (Array.isArray(conditionValue)) {
+				return conditionValue.length > 0 ? content : '';
+			}
+			// Handle other values with default JavaScript truthiness
 			return conditionValue ? content : '';
 		});
 	}
@@ -75,5 +83,15 @@ export class TemplateEngine {
 	 */
 	static clearCache(): void {
 		this.templateCache.clear();
+	}
+
+	/**
+	 * Get cache statistics
+	 */
+	static getCacheStats(): { size: number, entries: string[] } {
+		return {
+			size: this.templateCache.size,
+			entries: Array.from(this.templateCache.keys())
+		};
 	}
 }
