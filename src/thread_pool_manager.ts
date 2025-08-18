@@ -1,14 +1,23 @@
 // ============================================================================
-// Thread Pool Manager - Multi-threading support for MCP LSP Obsidian Server
+// Thread Pool Manager - Multi-threading support with SOLID Principles
 // ============================================================================
 
 import { Worker, isMainThread, parentPort, workerData } from "worker_threads";
 import * as path from "path";
 import * as os from "os";
-import { EventEmitter } from "events";
 import { WorkerTask, ThreadPoolOptions, WorkerResult } from "./core_types";
+import { BaseManager, ManagerConfig } from "./abstractions/base_manager";
+import { ErrorHandler, ErrorType } from "./utils/error_handler";
+import { DEFAULT_CONFIG } from "./utils/constants";
 
-export class ThreadPoolManager extends EventEmitter {
+export interface ThreadPoolManagerConfig extends ManagerConfig {
+  maxWorkers?: number;
+  maxQueueSize?: number;
+  workerTimeout?: number;
+  enableMetrics?: boolean;
+}
+
+export class ThreadPoolManager extends BaseManager<WorkerResult> {
   private workers: Map<number, Worker> = new Map();
   private availableWorkers: Set<number> = new Set();
   private busyWorkers: Set<number> = new Set();
@@ -39,18 +48,36 @@ export class ThreadPoolManager extends EventEmitter {
   };
 
   constructor(options: ThreadPoolOptions = {}) {
-    super();
+    const config: ThreadPoolManagerConfig = {
+      enableCaching: false, // Thread pool doesn't need caching
+      enableLogging: true,
+      maxWorkers: options.maxWorkers || Math.max(2, os.cpus().length - 1),
+      maxQueueSize: options.maxQueueSize || DEFAULT_CONFIG.THREAD_POOL_MAX_QUEUE_SIZE,
+      workerTimeout: options.workerTimeout || DEFAULT_CONFIG.THREAD_POOL_WORKER_TIMEOUT,
+      enableMetrics: options.enableMetrics ?? true,
+      ...options
+    };
 
-    this.maxWorkers = options.maxWorkers || Math.max(2, os.cpus().length - 1);
-    this.maxQueueSize = options.maxQueueSize || 1000;
-    this.workerTimeout = options.workerTimeout || 30000; // 30 seconds
-    this.enableMetrics = options.enableMetrics ?? true;
+    super(config);
 
-    this.initializeWorkers();
+    this.maxWorkers = config.maxWorkers!;
+    this.maxQueueSize = config.maxQueueSize!;
+    this.workerTimeout = config.workerTimeout!;
+    this.enableMetrics = config.enableMetrics!;
+  }
 
-    console.log(
-      `ThreadPoolManager initialized with ${this.maxWorkers} workers`
-    );
+  // Template method implementation - SOLID Open/Closed Principle
+  protected async doInitialize(): Promise<void> {
+    try {
+      this.initializeWorkers();
+      this.log(`ThreadPoolManager initialized with ${this.maxWorkers} workers`);
+    } catch (error) {
+      ErrorHandler.getInstance().handleError(error, {
+        operation: 'initialize_thread_pool',
+        additionalInfo: { maxWorkers: this.maxWorkers }
+      });
+      throw error;
+    }
   }
 
   private initializeWorkers(): void {
@@ -72,15 +99,17 @@ export class ThreadPoolManager extends EventEmitter {
       });
 
       worker.on("error", (error) => {
-        console.error(`Worker ${workerId} error:`, error);
+        ErrorHandler.getInstance().handleError(error, {
+          operation: 'worker_error',
+          workerId,
+          additionalInfo: { workerId }
+        });
         this.handleWorkerError(workerId, error);
       });
 
       worker.on("exit", (code) => {
         if (code !== 0 && !this.isShuttingDown) {
-          console.warn(
-            `Worker ${workerId} exited with code ${code}, restarting...`
-          );
+          this.log(`Worker ${workerId} exited with code ${code}, restarting...`);
           this.restartWorker(workerId);
         }
       });
@@ -88,9 +117,13 @@ export class ThreadPoolManager extends EventEmitter {
       this.workers.set(workerId, worker);
       this.availableWorkers.add(workerId);
 
-      console.log(`Worker ${workerId} created and ready`);
+      this.log(`Worker ${workerId} created and ready`);
     } catch (error) {
-      console.error(`Failed to create worker ${workerId}:`, error);
+      ErrorHandler.getInstance().handleError(error, {
+        operation: 'create_worker',
+        workerId,
+        additionalInfo: { workerId }
+      });
     }
   }
 
@@ -279,34 +312,45 @@ export class ThreadPoolManager extends EventEmitter {
   }
 
   public async shutdown(): Promise<void> {
-    console.log("Shutting down thread pool...");
+    this.log("Shutting down thread pool...");
     this.isShuttingDown = true;
 
-    // Wait for all pending tasks to complete or timeout
-    const shutdownTimeout = 10000; // 10 seconds
-    const startTime = Date.now();
+    try {
+      // Wait for all pending tasks to complete or timeout
+      const shutdownTimeout = DEFAULT_CONFIG.SHUTDOWN_TIMEOUT;
+      const startTime = Date.now();
 
-    while (
-      this.pendingTasks.size > 0 &&
-      Date.now() - startTime < shutdownTimeout
-    ) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      while (
+        this.pendingTasks.size > 0 &&
+        Date.now() - startTime < shutdownTimeout
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+
+      // Terminate all workers
+      const terminationPromises = Array.from(this.workers.values()).map(
+        (worker) => worker.terminate()
+      );
+
+      await Promise.all(terminationPromises);
+
+      this.workers.clear();
+      this.availableWorkers.clear();
+      this.busyWorkers.clear();
+      this.taskQueue.length = 0;
+      this.pendingTasks.clear();
+
+      this.log("Thread pool shutdown complete");
+    } catch (error) {
+      ErrorHandler.getInstance().handleError(error, {
+        operation: 'thread_pool_shutdown',
+        additionalInfo: { 
+          pendingTasks: this.pendingTasks.size,
+          totalWorkers: this.workers.size 
+        }
+      });
+      throw error;
     }
-
-    // Terminate all workers
-    const terminationPromises = Array.from(this.workers.values()).map(
-      (worker) => worker.terminate()
-    );
-
-    await Promise.all(terminationPromises);
-
-    this.workers.clear();
-    this.availableWorkers.clear();
-    this.busyWorkers.clear();
-    this.taskQueue.length = 0;
-    this.pendingTasks.clear();
-
-    console.log("Thread pool shutdown complete");
   }
 }
 

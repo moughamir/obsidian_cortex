@@ -1,8 +1,8 @@
 // ============================================================================
-// Concurrent LSP Manager - Multi-threaded LSP operations
+// Concurrent LSP Manager - Multi-threaded LSP operations with SOLID Principles
 // ============================================================================
 
-import { MultiLanguageLSPManager } from "./multi_lang_lsp_manager";
+import { MultiLanguageLSPManager, LSPManagerConfig } from "./multi_lang_lsp_manager";
 import { getThreadPool } from "./thread_pool_manager";
 import { getCache, ThreadSafeCache } from "./thread_safe_cache";
 import {
@@ -13,6 +13,8 @@ import {
 } from "./core_types";
 import * as path from "path";
 import { v4 as uuidv4 } from "uuid";
+import { ErrorHandler, ErrorType } from "./utils/error_handler";
+import { DEFAULT_CONFIG } from "./utils/constants";
 
 export class ConcurrentLSPManager extends MultiLanguageLSPManager {
   private threadPool = getThreadPool();
@@ -25,19 +27,34 @@ export class ConcurrentLSPManager extends MultiLanguageLSPManager {
   private hoverCache: ThreadSafeCache<any>;
 
   constructor(options: ConcurrentLSPOptions = {}) {
-    super();
+    // Pass configuration to parent with concurrent-specific defaults
+    const config: LSPManagerConfig = {
+      enableCaching: options.enableCaching !== false, // Default to true
+      cacheSize: DEFAULT_CONFIG.CACHE_MAX_SIZE,
+      enableLogging: true,
+      requestTimeout: DEFAULT_CONFIG.LSP_REQUEST_TIMEOUT,
+      maxRetries: DEFAULT_CONFIG.LSP_MAX_RETRIES,
+    };
+    
+    super(config);
 
-    this.maxConcurrency = options.maxConcurrency || 4;
+    this.maxConcurrency = options.maxConcurrency || DEFAULT_CONFIG.THREAD_POOL_MAX_WORKERS;
 
-    // Initialize thread-safe caches
-    this.concurrentSymbolCache = getCache("lsp-symbols", options.cacheOptions);
-    this.definitionCache = getCache("lsp-definitions", options.cacheOptions);
-    this.referenceCache = getCache("lsp-references", options.cacheOptions);
-    this.hoverCache = getCache("lsp-hover", options.cacheOptions);
+    // Initialize thread-safe caches with error handling
+    try {
+      this.concurrentSymbolCache = getCache("lsp-symbols", options.cacheOptions);
+      this.definitionCache = getCache("lsp-definitions", options.cacheOptions);
+      this.referenceCache = getCache("lsp-references", options.cacheOptions);
+      this.hoverCache = getCache("lsp-hover", options.cacheOptions);
 
-    console.log(
-      "ConcurrentLSPManager initialized with multi-threading support"
-    );
+      this.log("ConcurrentLSPManager initialized with multi-threading support");
+    } catch (error) {
+      ErrorHandler.getInstance().handleError(error, { 
+        operation: 'initialize_concurrent_manager',
+        additionalInfo: { maxConcurrency: this.maxConcurrency }
+      });
+      throw error;
+    }
   }
 
   // Concurrent symbol extraction for multiple files
@@ -73,7 +90,11 @@ export class ConcurrentLSPManager extends MultiLanguageLSPManager {
           symbolMap.set(filePath, symbols);
           await this.concurrentSymbolCache.set(filePath, symbols);
         } catch (error) {
-          console.warn(`Failed to get symbols for ${filePath}:`, error);
+          ErrorHandler.getInstance().handleError(error, {
+            operation: 'get_symbols_concurrent_fallback',
+            filePath,
+            additionalInfo: { rootUri }
+          });
           symbolMap.set(filePath, []);
         }
       }
@@ -106,10 +127,11 @@ export class ConcurrentLSPManager extends MultiLanguageLSPManager {
         return result.symbols;
       }
     } catch (error) {
-      console.warn(
-        `Thread pool symbol analysis failed for ${filePath}, falling back to LSP:`,
-        error
-      );
+      ErrorHandler.getInstance().handleError(error, {
+        operation: 'thread_pool_symbol_analysis',
+        filePath,
+        additionalInfo: { rootUri, fallbackUsed: true }
+      });
     }
 
     // Fallback to regular LSP call
@@ -229,10 +251,10 @@ export class ConcurrentLSPManager extends MultiLanguageLSPManager {
           processed++;
         }
       } catch (error) {
-        console.error(
-          `Batch processing failed for batch starting at index ${i}:`,
-          error
-        );
+        ErrorHandler.getInstance().handleError(error, {
+          operation: 'batch_processing',
+          additionalInfo: { batchIndex: i, batchSize: batch.length, rootUri }
+        });
         batch.forEach((filePath) => errors.push(filePath));
       }
     }
@@ -281,7 +303,10 @@ export class ConcurrentLSPManager extends MultiLanguageLSPManager {
         };
       }
     } catch (error) {
-      console.error("Workspace analysis failed:", error);
+      ErrorHandler.getInstance().handleError(error, {
+        operation: 'workspace_analysis',
+        additionalInfo: { workspacePath }
+      });
     }
 
     return {
@@ -309,35 +334,53 @@ export class ConcurrentLSPManager extends MultiLanguageLSPManager {
 
   // Enhanced cache management
   async clearAllCaches(): Promise<void> {
-    await Promise.all([
-      this.concurrentSymbolCache.clear(),
-      this.definitionCache.clear(),
-      this.referenceCache.clear(),
-      this.hoverCache.clear(),
-    ]);
-    console.log("All concurrent LSP caches cleared");
+    try {
+      await Promise.all([
+        this.concurrentSymbolCache.clear(),
+        this.definitionCache.clear(),
+        this.referenceCache.clear(),
+        this.hoverCache.clear(),
+      ]);
+      this.log("All concurrent LSP caches cleared");
+    } catch (error) {
+      ErrorHandler.getInstance().handleError(error, {
+        operation: 'clear_all_caches'
+      });
+    }
   }
 
   async warmupCache(filePaths: string[], rootUri?: string): Promise<void> {
-    console.log(`Warming up cache for ${filePaths.length} files...`);
+    this.log(`Warming up cache for ${filePaths.length} files...`);
 
     const startTime = Date.now();
-    await this.getSymbolsConcurrent(filePaths, rootUri);
-    const duration = Date.now() - startTime;
-
-    console.log(`Cache warmup completed in ${duration}ms`);
+    try {
+      await this.getSymbolsConcurrent(filePaths, rootUri);
+      const duration = Date.now() - startTime;
+      this.log(`Cache warmup completed in ${duration}ms`);
+    } catch (error) {
+      ErrorHandler.getInstance().handleError(error, {
+        operation: 'warmup_cache',
+        additionalInfo: { fileCount: filePaths.length, rootUri }
+      });
+    }
   }
 
   // Graceful shutdown
   async shutdown(): Promise<void> {
-    console.log("Shutting down ConcurrentLSPManager...");
+    this.log("Shutting down ConcurrentLSPManager...");
 
-    // Clear caches
-    await this.clearAllCaches();
+    try {
+      // Clear caches
+      await this.clearAllCaches();
 
-    // Shutdown parent LSP manager
-    await super.shutdownAll();
+      // Shutdown parent LSP manager
+      await super.shutdownAll();
 
-    console.log("ConcurrentLSPManager shutdown complete");
+      this.log("ConcurrentLSPManager shutdown complete");
+    } catch (error) {
+      ErrorHandler.getInstance().handleError(error, {
+        operation: 'concurrent_manager_shutdown'
+      });
+    }
   }
 }
