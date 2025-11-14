@@ -1,7 +1,7 @@
 {
-  "name": "obsidian_mcp",
-  "version": "1.0.0",
-  "description": "MCP-LSP-Obsidian Integration System",
+  "name": "obsidian-cortex",
+  "version": "1.1.0-alpha.1",
+  "description": "An intelligent backend service that connects a code analysis engine with an Obsidian knowledge base.",
   "main": "index.js",
   "scripts": {
     "test": "vitest",

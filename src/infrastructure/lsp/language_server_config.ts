@@ -1,8 +1,8 @@
-import { LSPServerConfig } from "./core_types";
+import { LanguageServerConfig } from "../../core/domain/types";
 import * as path from "path";
 import * as os from "os";
 
-export const LSP_CONFIGS: Record<string, LSPServerConfig> = {
+export const Language_CONFIGS: Record<string, LanguageServerConfig> = {
   typescript: {
     command: "typescript-language-server",
     args: ["--stdio"],

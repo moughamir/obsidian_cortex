@@ -1,14 +1,14 @@
 import * as readline from "readline";
-import { MCPLSPObsidianServer } from "./mcp_lsp_obsidian_server";
+import { ObsidianCortexServer } from "../../application/servers/obsidian_cortex_server";
 
 export interface TUIOptions {
-  server: MCPLSPObsidianServer;
+  server: ObsidianCortexServer;
   debug: boolean;
 }
 
 export class SimpleTUI {
   private rl: readline.Interface;
-  private server: MCPLSPObsidianServer;
+  private server: ObsidianCortexServer;
   private debug: boolean;
   private isRunning: boolean = false;
 
@@ -18,7 +18,7 @@ export class SimpleTUI {
     this.rl = readline.createInterface({
       input: process.stdin,
       output: process.stdout,
-      prompt: "obsidian-mcp> ",
+      prompt: "obsidian-cortex> ",
     });
 
     this.setupEventHandlers();
@@ -254,7 +254,7 @@ Examples:
 
   public start(): void {
     this.isRunning = true;
-    console.log("🚀 Obsidian MCP Server TUI");
+    console.log("🚀 Obsidian Cortex Server TUI");
     console.log('Type "help" for available commands or "exit" to quit.');
     console.log("");
     this.rl.prompt();

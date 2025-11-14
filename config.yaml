@@ -1,0 +1,12 @@
+server:
+  port: 3000
+  logLevel: "info"
+  debug: false
+  quiet: false
+  tui: false
+
+vault:
+  path: "/home/odin/Documents/Vaults/prime"
+
+language:
+  focus: null

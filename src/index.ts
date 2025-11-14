@@ -1,7 +1,7 @@
-import { MCPLSPObsidianServer } from "./mcp_lsp_obsidian_server";
-import { CLIParser } from "./cli";
-import { SimpleTUI } from "./tui";
-import { CLIOptions } from "./core_types";
+import { ObsidianCortexServer } from "./application/servers/obsidian_cortex_server";
+import { CLIParser } from "./presentation/cli/cli";
+import { SimpleTUI } from "./presentation/tui/tui";
+import { CLIOptions } from "./core/domain/types";
 
 export async function main() {
   const cliParser = new CLIParser();
@@ -16,10 +16,15 @@ export async function main() {
     console.log("CLI Options:", options);
   }
 
-  const server = new MCPLSPObsidianServer(options.vault);
+  const server = new ObsidianCortexServer(
+    options.vault,
+    options.port,
+    options.language,
+    !options.language // disable multi-threading if a language is specified
+  );
 
   if (!options.quiet) {
-    console.log(`🚀 Starting MCP LSP Obsidian Server`);
+    console.log(`🚀 Starting Obsidian Cortex Server`);
     console.log(`📁 Vault: ${options.vault}`);
     if (options.language) {
       console.log(`🎯 Language Focus: ${options.language}`);
@@ -30,7 +35,7 @@ export async function main() {
   }
 
   await server.initialize();
-  await server.start();
+  await server.start(options.port);
 
   if (options.tui) {
     if (!options.quiet) {

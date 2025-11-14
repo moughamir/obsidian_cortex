@@ -155,6 +155,11 @@ export class MultiLanguageLSPManager extends BaseManager<LSPSymbol[]> {
     );
   }
 
+  // Alias method for backward compatibility with tests
+  async getSymbolsForFile(filePath: string, rootUri?: string): Promise<LSPSymbol[]> {
+    return await this.getSymbols(filePath, rootUri);
+  }
+
   async getHover(filePath: string, position: any, rootUri?: string): Promise<any> {
     const client = await this.getOrCreateLSPClient(filePath, rootUri);
     if (!client) {

@@ -46,8 +46,6 @@ export class ConcurrentLSPManager extends MultiLanguageLSPManager {
       this.definitionCache = getCache("lsp-definitions", options.cacheOptions);
       this.referenceCache = getCache("lsp-references", options.cacheOptions);
       this.hoverCache = getCache("lsp-hover", options.cacheOptions);
-
-      this.log("ConcurrentLSPManager initialized with multi-threading support");
     } catch (error) {
       ErrorHandler.getInstance().handleError(error, { 
         operation: 'initialize_concurrent_manager',
@@ -55,6 +53,12 @@ export class ConcurrentLSPManager extends MultiLanguageLSPManager {
       });
       throw error;
     }
+  }
+
+  // Override doInitialize to add concurrent-specific initialization
+  protected async doInitialize(): Promise<void> {
+    await super.doInitialize();
+    this.log("ConcurrentLSPManager initialized with multi-threading support");
   }
 
   // Concurrent symbol extraction for multiple files

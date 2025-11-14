@@ -1,53 +1,72 @@
-#!/usr/bin/env node
-
 import { Command } from "commander";
 import * as path from "path";
 import * as fs from "fs";
-import { CLIOptions } from "./core_types";
+import * as yaml from "js-yaml";
+import { CLIOptions } from "../../core/domain/types";
 
 export class CLIParser {
   private program: Command;
   private packageJson: any;
+  private config: any;
 
   constructor() {
     this.program = new Command();
     this.loadPackageInfo();
+    this.loadConfig();
     this.setupCommands();
   }
 
   private loadPackageInfo(): void {
     try {
-      const packagePath = path.join(__dirname, "..", "package.json");
+      const packagePath = path.join(__dirname, "..", "..", "package.json");
       if (fs.existsSync(packagePath)) {
         this.packageJson = JSON.parse(fs.readFileSync(packagePath, "utf8"));
       } else {
-        this.packageJson = { name: "obsidian-mcp", version: "1.0.0" };
+        this.packageJson = { name: "obsidian-cortex", version: "1.0.0" };
       }
     } catch (error) {
-      this.packageJson = { name: "obsidian-mcp", version: "1.0.0" };
+      this.packageJson = { name: "obsidian-cortex", version: "1.0.0" };
+    }
+  }
+
+  private loadConfig(): void {
+    try {
+      const configPath = path.join(process.cwd(), "config.yaml");
+      if (fs.existsSync(configPath)) {
+        this.config = yaml.load(fs.readFileSync(configPath, "utf8"));
+      } else {
+        this.config = {};
+      }
+    } catch (error) {
+      console.error("Error loading config.yaml:", error);
+      this.config = {};
     }
   }
 
   private setupCommands(): void {
+    const serverConfig = this.config.server || {};
+    const vaultConfig = this.config.vault || {};
+    const languageConfig = this.config.language || {};
+
     this.program
-      .name(this.packageJson.name || "obsidian-mcp")
+      .name(this.packageJson.name || "obsidian-cortex")
       .description(
-        "MCP LSP Obsidian Server - Enhanced code analysis with Tree-sitter and LSP integration"
+        "Obsidian Cortex Server - Enhanced code analysis with Tree-sitter and LSP integration"
       )
       .version(this.packageJson.version || "1.0.0");
 
     this.program
-      .option("-p, --port <number>", "specify server port", "3000")
+      .option("-p, --port <number>", "specify server port", serverConfig.port?.toString() || "3000")
       .option(
         "-v, --vault <path>",
         "specify vault path (required)",
-        this.getDefaultVaultPath()
+        vaultConfig.path || this.getDefaultVaultPath()
       )
-      .option("-l, --log <level>", "specify log level", "info")
-      .option("-d, --debug", "enable debug mode", false)
-      .option("-q, --quiet", "disable logging", false)
-      .option("--language <lang>", "focus on specific language for performance")
-      .option("--tui", "enable Terminal User Interface (experimental)", false);
+      .option("-l, --log <level>", "specify log level", serverConfig.logLevel || "info")
+      .option("-d, --debug", "enable debug mode", serverConfig.debug || false)
+      .option("-q, --quiet", "disable logging", serverConfig.quiet || false)
+      .option("--language <lang>", "focus on specific language for performance", languageConfig.focus)
+      .option("--tui", "enable Terminal User Interface (experimental)", serverConfig.tui || false);
 
     this.program
       .command("start")
@@ -98,26 +117,26 @@ Basic Usage:
   ${this.packageJson.name} start --vault /path/to/obsidian/vault
 
 Advanced Usage:
-  ${this.packageJson.name} start \\
-    --vault /path/to/vault \\
-    --port 3001 \\
-    --log debug \\
+  ${this.packageJson.name} start \
+    --vault /path/to/vault \
+    --port 3001 \
+    --log debug \
     --language typescript
 
 Performance Focused (Single Language):
-  ${this.packageJson.name} start \\
-    --vault /path/to/vault \\
-    --language python \\
+  ${this.packageJson.name} start \
+    --vault /path/to/vault \
+    --language python \
     --quiet
 
 Debug Mode:
-  ${this.packageJson.name} start \\
-    --vault /path/to/vault \\
+  ${this.packageJson.name} start \
+    --vault /path/to/vault \
     --debug
 
 Terminal UI (Experimental):
-  ${this.packageJson.name} start \\
-    --vault /path/to/vault \\
+  ${this.packageJson.name} start \
+    --vault /path/to/vault \
     --tui
 
 Options:
@@ -143,51 +162,57 @@ Examples of Language-Specific Usage:
 
   # Multi-language with debug
   ${this.packageJson.name} start --vault /path/to/vault --debug --log debug
-		`);
+	`);
   }
 
   public parse(argv?: string[]): CLIOptions {
     this.program.parse(argv);
     const options = this.program.opts();
 
-    if (!options.vault) {
+    const finalOptions = {
+      ...this.config.server,
+      ...this.config,
+      ...options,
+    };
+
+    if (!finalOptions.vault) {
       console.error(
         "Error: Vault path is required. Use --vault <path> or see --help for usage."
       );
       process.exit(1);
     }
 
-    if (!fs.existsSync(options.vault)) {
-      console.error(`Error: Vault path does not exist: ${options.vault}`);
+    if (!fs.existsSync(finalOptions.vault)) {
+      console.error(`Error: Vault path does not exist: ${finalOptions.vault}`);
       process.exit(1);
     }
 
     const validLogLevels = ["error", "warn", "info", "debug"];
-    if (!validLogLevels.includes(options.log)) {
+    if (!validLogLevels.includes(finalOptions.logLevel)) {
       console.error(
         `Error: Invalid log level '${
-          options.log
+          finalOptions.logLevel
         }'. Must be one of: ${validLogLevels.join(", ")}`
       );
       process.exit(1);
     }
 
-    const port = options.port ? parseInt(options.port, 10) : undefined;
+    const port = finalOptions.port ? parseInt(finalOptions.port, 10) : undefined;
     if (port && (isNaN(port) || port < 1 || port > 65535)) {
       console.error(
-        `Error: Invalid port '${options.port}'. Must be a number between 1 and 65535.`
+        `Error: Invalid port '${finalOptions.port}'. Must be a number between 1 and 65535.`
       );
       process.exit(1);
     }
 
     return {
       port,
-      vault: path.resolve(options.vault),
-      logLevel: options.log as CLIOptions["logLevel"],
-      debug: options.debug || false,
-      quiet: options.quiet || false,
-      language: options.language,
-      tui: options.tui || false,
+      vault: path.resolve(finalOptions.vault),
+      logLevel: finalOptions.logLevel as CLIOptions["logLevel"],
+      debug: finalOptions.debug || false,
+      quiet: finalOptions.quiet || false,
+      language: finalOptions.language,
+      tui: finalOptions.tui || false,
     };
   }
 

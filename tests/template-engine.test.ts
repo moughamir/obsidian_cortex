@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { TemplateEngine } from "../src/template-engine";
+import { TemplateEngine } from "../src/shared/templates/template-engine";
 import * as fs from "fs/promises";
 
 // Mock fs module
@@ -21,7 +21,7 @@ describe("TemplateEngine", () => {
       mockFs.readFile.mockResolvedValue(template);
 
       const result = await TemplateEngine.processTemplate(
-        "/mock/template.md",
+        "./tests/mock/vault/template.md",
         data
       );
       expect(result).toBe("Hello Folan, welcome to Wonderland!");
@@ -39,7 +39,7 @@ describe("TemplateEngine", () => {
       mockFs.readFile.mockResolvedValue(template);
 
       const result = await TemplateEngine.processTemplate(
-        "/mock/template.md",
+        "./tests/mock/vault/template.md",
         data
       );
       expect(result).toBe("User: Jane Doe (jane@example.com)");
@@ -52,7 +52,7 @@ describe("TemplateEngine", () => {
       mockFs.readFile.mockResolvedValue(template);
 
       const result = await TemplateEngine.processTemplate(
-        "/mock/template.md",
+        "./tests/mock/vault/template.md",
         data
       );
       expect(result).toBe("Hello Folan, your score is !");
@@ -65,7 +65,7 @@ describe("TemplateEngine", () => {
       mockFs.readFile.mockResolvedValue(template);
 
       const result = await TemplateEngine.processTemplate(
-        "/mock/template.md",
+        "./tests/mock/vault/template.md",
         data
       );
       expect(result).toBe("Email: ");
@@ -84,7 +84,7 @@ This content should appear.
       mockFs.readFile.mockResolvedValue(template);
 
       const result = await TemplateEngine.processTemplate(
-        "/mock/template.md",
+        "./tests/mock/vault/template.md",
         data
       );
       expect(result.trim()).toBe("This content should appear.");
@@ -101,7 +101,7 @@ This content should NOT appear.
       mockFs.readFile.mockResolvedValue(template);
 
       const result = await TemplateEngine.processTemplate(
-        "/mock/template.md",
+        "./tests/mock/vault/template.md",
         data
       );
       expect(result.trim()).toBe("");
@@ -126,7 +126,7 @@ User is admin!
       mockFs.readFile.mockResolvedValue(template);
 
       const result = await TemplateEngine.processTemplate(
-        "/mock/template.md",
+        "./tests/mock/vault/template.md",
         data
       );
       expect(result).toContain("User exists: Admin User");
@@ -150,7 +150,7 @@ Empty items exist
       mockFs.readFile.mockResolvedValue(template);
 
       const result = await TemplateEngine.processTemplate(
-        "/mock/template.md",
+        "./tests/mock/vault/template.md",
         data
       );
       expect(result).toContain("Items exist");
@@ -185,7 +185,7 @@ Score: {{score}}%
       mockFs.readFile.mockResolvedValue(template);
 
       const result = await TemplateEngine.processTemplate(
-        "/mock/template.md",
+        "./tests/mock/vault/template.md",
         data
       );
 
@@ -244,7 +244,7 @@ Score: {{score}}%
       mockFs.readFile.mockResolvedValue(template);
 
       const result = await TemplateEngine.processTemplate(
-        "/mock/template.md",
+        "./tests/mock/vault/template.md",
         data
       );
 
@@ -266,11 +266,11 @@ Score: {{score}}%
       mockFs.readFile.mockResolvedValue(template);
 
       // First call
-      await TemplateEngine.processTemplate("/mock/template.md", data);
+      await TemplateEngine.processTemplate("./tests/mock/vault/template.md", data);
       expect(mockFs.readFile).toHaveBeenCalledTimes(1);
 
       // Second call should use cache
-      await TemplateEngine.processTemplate("/mock/template.md", data);
+      await TemplateEngine.processTemplate("./tests/mock/vault/template.md", data);
       expect(mockFs.readFile).toHaveBeenCalledTimes(1); // Still only called once
     });
 
@@ -307,7 +307,7 @@ Score: {{score}}%
 
       // Should not throw, but handle gracefully
       const result = await TemplateEngine.processTemplate(
-        "/mock/template.md",
+        "./tests/mock/vault/template.md",
         data
       );
       expect(result).toBe(template); // Returns original if can't parse
@@ -321,7 +321,7 @@ Score: {{score}}%
       mockFs.readFile.mockResolvedValue(template);
 
       const result = await TemplateEngine.processTemplate(
-        "/mock/template.md",
+        "./tests/mock/vault/template.md",
         data
       );
       expect(result).toBe("Hello Folan!");
@@ -332,7 +332,7 @@ Score: {{score}}%
     it("should handle empty template", async () => {
       mockFs.readFile.mockResolvedValue("");
 
-      const result = await TemplateEngine.processTemplate("/mock/empty.md", {});
+      const result = await TemplateEngine.processTemplate("./tests/mock/vault/empty.md", {});
       expect(result).toBe("");
     });
 
@@ -341,7 +341,7 @@ Score: {{score}}%
       mockFs.readFile.mockResolvedValue(template);
 
       const result = await TemplateEngine.processTemplate(
-        "/mock/template.md",
+        "./tests/mock/vault/template.md",
         {}
       );
       expect(result).toBe("Static content only");
@@ -354,7 +354,7 @@ Score: {{score}}%
       mockFs.readFile.mockResolvedValue(template);
 
       const result = await TemplateEngine.processTemplate(
-        "/mock/template.md",
+        "./tests/mock/vault/template.md",
         data
       );
       expect(result).toBe('Code: function test() { return "hello"; }');
@@ -378,7 +378,7 @@ Line 2: {{line2}}
       mockFs.readFile.mockResolvedValue(template);
 
       const result = await TemplateEngine.processTemplate(
-        "/mock/template.md",
+        "./tests/mock/vault/template.md",
         data
       );
       expect(result).toContain("Line 1: First line");

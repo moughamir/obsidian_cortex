@@ -8,12 +8,23 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
-    "moduleResolution": "node"
+    "moduleResolution": "node",
+    "baseUrl": ".",
+    "paths": {
+      "@abstractions/*": ["./src/abstractions/*"],
+      "@application/*": ["./src/application/*"],
+      "@core/*": ["./src/core/*"],
+      "@infrastructure/*": ["./src/infrastructure/*"],
+      "@legacy/*": ["./src/legacy/*"],
+      "@presentation/*": ["./src/presentation/*"],
+      "@shared/*": ["./src/shared/*"]
+    }
   },
   "include": [
     "src/"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "tests/"
   ]
 }

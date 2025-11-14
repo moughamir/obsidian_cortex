@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
-import { ObsidianVaultManager } from "../src/obsidian_vault_manager";
+import { ObsidianVaultManager } from "../src/infrastructure/obsidian/obsidian_vault_manager";
 import * as fs from "fs/promises";
 import * as path from "path";
 
@@ -9,7 +9,7 @@ const mockFs = vi.mocked(fs);
 
 describe("ObsidianVaultManager", () => {
   let vaultManager: ObsidianVaultManager;
-  const mockVaultPath = "/mock/vault";
+  const mockVaultPath = "./tests/mock/vault";
 
   beforeEach(() => {
     vaultManager = new ObsidianVaultManager(mockVaultPath);

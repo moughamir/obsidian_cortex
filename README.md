@@ -1,6 +1,6 @@
-# MCP-LSP-Obsidian Integration System
+# ObsidianCortex
 
-This project provides an intelligent backend service designed to integrate with an AI assistant, enabling a sophisticated, knowledge-based code analysis and development workflow. It combines a Model-Context-Protocol (MCP), the Language Server Protocol (LSP), the Tree-sitter parsing library, and an Obsidian vault.
+ObsidianCortex is an intelligent backend service designed to integrate with an AI assistant, enabling a sophisticated, knowledge-based code analysis and development workflow. It combines a Model-Context-Protocol (MCP), the Language Server Protocol (LSP), the Tree-sitter parsing library, and an Obsidian vault.
 
 ## Features
 

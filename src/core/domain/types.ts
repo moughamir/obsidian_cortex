@@ -1,34 +1,34 @@
-export interface MCPMessage {
+export interface CortexMessage {
   jsonrpc: "2.0";
   id?: string | number;
   method?: string;
   params?: any;
   result?: any;
-  error?: MCPError;
+  error?: CortexError;
 }
 
-export interface MCPError {
+export interface CortexError {
   code: number;
   message: string;
   data?: any;
 }
 
-export interface LSPPosition {
+export interface LanguagePosition {
   line: number;
   character: number;
 }
 
-export interface LSPRange {
-  start: LSPPosition;
-  end: LSPPosition;
+export interface LanguageRange {
+  start: LanguagePosition;
+  end: LanguagePosition;
 }
 
-export interface LSPSymbol {
+export interface LanguageSymbol {
   name: string;
   kind: number;
   location: {
     uri: string;
-    range: LSPRange;
+    range: LanguageRange;
   };
   detail?: string;
 }
@@ -70,7 +70,7 @@ export interface SyntaxAnalysis {
 }
 
 export interface KnowledgeContext {
-  codeSymbols: LSPSymbol[];
+  codeSymbols: LanguageSymbol[];
   relatedNotes: ObsidianNote[];
   dependencies: string[];
   semanticScore: number;
@@ -90,7 +90,7 @@ export interface TreeSitterLanguageConfig {
     comments: string;
   };
 }
-export interface LSPServerConfig {
+export interface LanguageServerConfig {
   args: string[];
   command: string;
   customCapabilities?: any;
@@ -131,7 +131,7 @@ export interface ThreadPoolOptions {
   workerTimeout?: number;
   enableMetrics?: boolean;
 }
-export interface ConcurrentLSPOptions {
+export interface ConcurrentLanguageOptions {
   maxConcurrency?: number;
   enableCaching?: boolean;
   cacheOptions?: any;

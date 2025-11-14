@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { TreeSitterParser } from "../src/ts_parser";
+
 import * as fs from "fs/promises";
-import { TREE_SITTER_CONFIGS } from "../src/configs";
+import { TREE_SITTER_CONFIGS } from "../src/shared/config";
+import { TreeSitterParser } from "@infrastructure/parsers/ts_parser";
 
 // Mock fs module
 vi.mock("fs/promises");

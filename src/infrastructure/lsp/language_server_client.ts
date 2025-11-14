@@ -4,13 +4,13 @@ import * as path from "path";
 import * as fs from "fs";
 
 import {
-  LSPServerConfig,
-  MCPMessage,
-  LSPSymbol,
-  LSPPosition,
-} from "./core_types";
+  LanguageServerConfig,
+  CortexMessage,
+  LanguageSymbol,
+  LanguagePosition,
+} from "../../core/domain/types";
 
-export class LSPClient extends EventEmitter {
+export class LanguageClient extends EventEmitter {
   private serverProcess: ChildProcess | null = null;
   private requestId: number = 0;
   private pendingRequests: Map<
@@ -22,7 +22,7 @@ export class LSPClient extends EventEmitter {
   private messageBuffer: string = "";
   private isShuttingDown: boolean = false;
 
-  constructor(private config: LSPServerConfig) {
+  constructor(private config: LanguageServerConfig) {
     super();
     this.setupProcessHandlers();
   }
@@ -35,7 +35,7 @@ export class LSPClient extends EventEmitter {
 
   async initialize(rootUri: string): Promise<any> {
     try {
-      // Start the LSP server process
+      // Start the Language server process
       await this.startServer();
       
       const initParams = {
@@ -76,13 +76,13 @@ export class LSPClient extends EventEmitter {
         await this.sendNotification("initialized", {});
         this.isInitialized = true;
         
-        console.log(`LSP client initialized for ${this.config.languageId}`);
+        console.log(`Language client initialized for ${this.config.languageId}`);
       } else {
-        throw new Error(`LSP initialization failed: ${response?.error?.message || 'Unknown error'}`);
+        throw new Error(`Language initialization failed: ${response?.error?.message || 'Unknown error'}`);
       }
       return response;
     } catch (error) {
-      console.error(`Failed to initialize LSP client for ${this.config.languageId}:`, error);
+      console.error(`Failed to initialize Language client for ${this.config.languageId}:`, error);
       throw error;
     }
   }
@@ -90,7 +90,7 @@ export class LSPClient extends EventEmitter {
   private async startServer(): Promise<void> {
     return new Promise((resolve, reject) => {
       try {
-        console.log(`Starting LSP server: ${this.config.command} ${this.config.args.join(' ')}`);
+        console.log(`Starting Language server: ${this.config.command} ${this.config.args.join(' ')}`);
         
         this.serverProcess = spawn(this.config.command, this.config.args, {
           stdio: ['pipe', 'pipe', 'pipe'],
@@ -98,25 +98,25 @@ export class LSPClient extends EventEmitter {
         });
 
         this.serverProcess.on('error', (error) => {
-          console.error(`LSP server process error for ${this.config.languageId}:`, error);
+          console.error(`Language server process error for ${this.config.languageId}:`, error);
           reject(error);
         });
 
         this.serverProcess.on('exit', (code, signal) => {
           if (!this.isShuttingDown) {
-            console.warn(`LSP server exited unexpectedly for ${this.config.languageId}. Code: ${code}, Signal: ${signal}`);
+            console.warn(`Language server exited unexpectedly for ${this.config.languageId}. Code: ${code}, Signal: ${signal}`);
             this.emit('serverExit', { code, signal });
           }
         });
 
-        // Handle stdout for LSP responses
+        // Handle stdout for Language responses
         this.serverProcess.stdout?.on('data', (data) => {
           this.handleServerOutput(data.toString());
         });
 
         // Handle stderr for logging
         this.serverProcess.stderr?.on('data', (data) => {
-          console.error(`LSP server stderr for ${this.config.languageId}:`, data.toString());
+          console.error(`Language server stderr for ${this.config.languageId}:`, data.toString());
         });
 
         // Give the server a moment to start
@@ -138,7 +138,7 @@ export class LSPClient extends EventEmitter {
       const contentLengthMatch = headers.match(/Content-Length: (\d+)/);
       
       if (!contentLengthMatch) {
-        console.error('Invalid LSP message: missing Content-Length header');
+        console.error('Invalid Language message: missing Content-Length header');
         this.messageBuffer = this.messageBuffer.substring(headerEnd + 4);
         continue;
       }
@@ -157,7 +157,7 @@ export class LSPClient extends EventEmitter {
         const message = JSON.parse(messageContent);
         this.handleMessage(message);
       } catch (error) {
-        console.error('Failed to parse LSP message:', error, messageContent);
+        console.error('Failed to parse Language message:', error, messageContent);
       }
     }
   }
@@ -169,7 +169,7 @@ export class LSPClient extends EventEmitter {
       this.pendingRequests.delete(message.id);
       
       if (message.error) {
-        reject(new Error(message.error.message || 'LSP request failed'));
+        reject(new Error(message.error.message || 'Language request failed'));
       } else {
         resolve(message);
       }
@@ -181,7 +181,7 @@ export class LSPClient extends EventEmitter {
 
   async sendRequest(method: string, params: any): Promise<any> {
     if (!this.serverProcess) {
-      throw new Error('LSP server not started');
+      throw new Error('Language server not started');
     }
 
     const id = ++this.requestId;
@@ -200,7 +200,7 @@ export class LSPClient extends EventEmitter {
       setTimeout(() => {
         if (this.pendingRequests.has(id)) {
           this.pendingRequests.delete(id);
-          reject(new Error(`LSP request timeout for method: ${method}`));
+          reject(new Error(`Language request timeout for method: ${method}`));
         }
       }, 30000);
     });
@@ -208,7 +208,7 @@ export class LSPClient extends EventEmitter {
 
   async sendNotification(method: string, params: any): Promise<void> {
     if (!this.serverProcess) {
-      throw new Error('LSP server not started');
+      throw new Error('Language server not started');
     }
 
     const message = {
@@ -222,7 +222,7 @@ export class LSPClient extends EventEmitter {
 
   private sendMessage(message: any) {
     if (!this.serverProcess?.stdin) {
-      throw new Error('LSP server stdin not available');
+      throw new Error('Language server stdin not available');
     }
 
     const content = JSON.stringify(message);
@@ -239,7 +239,7 @@ export class LSPClient extends EventEmitter {
 
   async openDocument(uri: string, content: string): Promise<void> {
     if (!this.isInitialized) {
-      throw new Error("LSP client not initialized");
+      throw new Error("Language client not initialized");
     }
     
     await this.sendNotification("textDocument/didOpen", {
@@ -254,7 +254,7 @@ export class LSPClient extends EventEmitter {
 
   async closeDocument(uri: string): Promise<void> {
     if (!this.isInitialized) {
-      throw new Error("LSP client not initialized");
+      throw new Error("Language client not initialized");
     }
     
     await this.sendNotification("textDocument/didClose", {
@@ -262,9 +262,9 @@ export class LSPClient extends EventEmitter {
     });
   }
 
-  async getSymbols(uri: string): Promise<LSPSymbol[]> {
+  async getSymbols(uri: string): Promise<LanguageSymbol[]> {
     if (!this.isInitialized) {
-      throw new Error("LSP client not initialized");
+      throw new Error("Language client not initialized");
     }
     
     const response = await this.sendRequest("textDocument/documentSymbol", {
@@ -274,9 +274,9 @@ export class LSPClient extends EventEmitter {
     return response.result || [];
   }
 
-  async findReferences(uri: string, position: LSPPosition): Promise<any[]> {
+  async findReferences(uri: string, position: LanguagePosition): Promise<any[]> {
     if (!this.isInitialized) {
-      throw new Error("LSP client not initialized");
+      throw new Error("Language client not initialized");
     }
     
     const response = await this.sendRequest("textDocument/references", {
@@ -288,9 +288,9 @@ export class LSPClient extends EventEmitter {
     return response.result || [];
   }
 
-  async getDefinition(uri: string, position: LSPPosition): Promise<any[]> {
+  async getDefinition(uri: string, position: LanguagePosition): Promise<any[]> {
     if (!this.isInitialized) {
-      throw new Error("LSP client not initialized");
+      throw new Error("Language client not initialized");
     }
     
     const response = await this.sendRequest("textDocument/definition", {
@@ -301,9 +301,9 @@ export class LSPClient extends EventEmitter {
     return response.result || [];
   }
 
-  async getHover(uri: string, position: LSPPosition): Promise<any> {
+  async getHover(uri: string, position: LanguagePosition): Promise<any> {
     if (!this.isInitialized) {
-      throw new Error("LSP client not initialized");
+      throw new Error("Language client not initialized");
     }
     
     const response = await this.sendRequest("textDocument/hover", {
@@ -314,9 +314,9 @@ export class LSPClient extends EventEmitter {
     return response.result;
   }
 
-  async getCompletion(uri: string, position: LSPPosition): Promise<any[]> {
+  async getCompletion(uri: string, position: LanguagePosition): Promise<any[]> {
     if (!this.isInitialized) {
-      throw new Error("LSP client not initialized");
+      throw new Error("Language client not initialized");
     }
     
     const response = await this.sendRequest("textDocument/completion", {
@@ -348,7 +348,7 @@ export class LSPClient extends EventEmitter {
         await this.sendNotification("exit", {});
       }
     } catch (error) {
-      console.warn('Error during LSP shutdown:', error);
+      console.warn('Error during Language shutdown:', error);
     }
     
     if (this.serverProcess) {
@@ -358,6 +358,6 @@ export class LSPClient extends EventEmitter {
     
     this.isInitialized = false;
     this.pendingRequests.clear();
-    console.log(`LSP client shutdown for ${this.config.languageId}`);
+    console.log(`Language client shutdown for ${this.config.languageId}`);
   }
 }
